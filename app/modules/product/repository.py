@@ -51,4 +51,4 @@ class ProductRepository:
             )
             .limit(limit)
         )
-        return products.all()
+        return list(products.all())
