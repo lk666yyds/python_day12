@@ -5,6 +5,7 @@ from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 import uvicorn
 from app.modules.product.router import router as product_router
+from app.modules.chat_thread.router import router as chat_thread_router
 
 
 # 生命周期管理（预留）
@@ -31,6 +32,7 @@ app = FastAPI(
 
 # 注册路由
 app.include_router(product_router)
+app.include_router(chat_thread_router)
 # CORS配置，解决跨域问题
 app.add_middleware(
     CORSMiddleware,

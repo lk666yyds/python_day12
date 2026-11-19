@@ -1,0 +1,35 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.infra.database import get_session
+from .schemas import *
+from .service import ChatThreadService
+
+# 新增会话接口
+router = APIRouter(prefix = "/api/v1/chat-threads",tags=["会话管理的接口"])
+def get_service(session:AsyncSession=Depends(get_session)):
+    return ChatThreadService(session)
+
+@router.post("",response_model=ChatThreadResponse)
+async def create_chat_thread(
+        request:ChatThreadCreate,
+        # 从请求头中获取用户ID
+        user_id:Annotated[int,Header(alias="x-user-id")],
+        service:ChatThreadService=Depends(get_service)
+):
+    """创建会话"""
+    return await service.add(user_id, request.title)
+
+
+# 查询用户所有会话接口
+@router.get("",response_model=list[ChatThreadResponse])
+async def list_chat_threads(
+    user_id:Annotated[int,Header(alias="x-user-id")],
+    service:ChatThreadService=Depends(get_service)
+):
+    """查询当前用户的会话列表"""
+    return await service.list_by_user(user_id)
+
+
