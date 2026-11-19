@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.product.repository import ProductRepository
-from app.modules.product.schemas import ProductResponse
 from decimal import Decimal
 from app.modules.product.models import Product
 
@@ -13,7 +12,7 @@ class ProductService:
     async def list_products(
         self,
         category: str | None,
-    ) -> list[ProductResponse]:
+    ) -> list[Product]:
         return await self.repository.find_by_category(category)
 
     async def list_candidates(
