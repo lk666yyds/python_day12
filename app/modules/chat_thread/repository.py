@@ -3,7 +3,8 @@ from sqlalchemy import  select
 from .models import ChatThread
 from uuid import UUID
 class ChatThreadRepository:
-
+    """会话仓库"""
+    #数据库操控
     def __init__(self, session:AsyncSession):
         self.session = session
     # 新增会话
@@ -22,3 +23,9 @@ class ChatThreadRepository:
             select(ChatThread).where(ChatThread.user_id == user_id,ChatThread.id == thread_id)
         )
         return result.first()
+
+
+    #删除会话
+    async def delete(self,thread:ChatThread):
+        await self.session.delete(thread)
+

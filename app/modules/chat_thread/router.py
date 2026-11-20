@@ -1,6 +1,6 @@
 from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header,status,Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infra.database import get_session
@@ -44,3 +44,13 @@ async def rename(
     return await service.rename(thread_id, user_id, request.title)
 
 
+# 删除会话接口
+@router.delete("/{thread_id}",status_code=status.HTTP_204_NO_CONTENT)
+async def delete_chat_thread(
+        thread_id:UUID,
+        user_id:Annotated[int,Header(alias="x-user-id")],
+        service:ChatThreadService=Depends(get_service)
+)->Response:
+    """删除会话"""
+    await service.delete(thread_id, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
