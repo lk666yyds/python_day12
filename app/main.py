@@ -1,9 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from app.core.exceptions import ApplicationError
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 import uvicorn
+from fastapi.responses import JSONResponse
+from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
 from app.modules.product.router import router as product_router
 from app.modules.chat_thread.router import router as chat_thread_router
 
@@ -47,6 +50,13 @@ async def health_check() -> dict[str, str]:
     logger.info("执行健康检查")
     return {"status": "ok"}
 
+# 全局异常处理
+@app.exception_handler(ApplicationError)
+async def handle_application_error(request: Request, exc: ApplicationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"code": exc.code, "message": exc.message},
+    )
 
 if __name__ == "__main__":
     uvicorn.run(

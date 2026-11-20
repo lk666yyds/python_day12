@@ -2,7 +2,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import  select
 from .models import ChatThread
 from uuid import UUID
-
 class ChatThreadRepository:
 
     def __init__(self, session:AsyncSession):
@@ -18,8 +17,8 @@ class ChatThreadRepository:
         return list(result.all())
 
     #重命名会话
-    async def find_owned(self,user_id:int,thread_id:UUID) -> ChatThread | None:
+    async def find_owned(self,thread_id:UUID,user_id:int) -> ChatThread | None:
         result = await self.session.scalars(
             select(ChatThread).where(ChatThread.user_id == user_id,ChatThread.id == thread_id)
         )
-        return result.first_or_none()
+        return result.first()
