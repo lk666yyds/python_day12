@@ -1,3 +1,5 @@
+from tornado import options
+
 from app.core.exceptions import ApplicationError
 
 
@@ -6,3 +8,5 @@ class ChatThreadNotFoundError(ApplicationError):
     status_code=400
     code="CHAT_THREAD_NOT_FOUND"
     message="会话不存在或者不属于当前用户"
+
+
