@@ -6,7 +6,6 @@ from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 import uvicorn
 from fastapi.responses import JSONResponse
-from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
 from app.modules.product.router import router as product_router
 from app.modules.chat_thread.router import router as chat_thread_router
 
