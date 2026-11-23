@@ -1,0 +1,48 @@
+"""AI大模型聊天的业务层"""
+from langchain_core.messages import HumanMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph.state import CompiledStateGraph
+from sqlalchemy.ext.asyncio import AsyncSession
+from collections.abc import AsyncIterator
+from fastapi.sse import ServerSentEvent
+from app.modules.chat_thread.repository import ChatThreadRepository
+from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
+from .schemas import ChatRequest
+
+
+class ChatService:
+    def __init__(self, session: AsyncSession, agent: CompiledStateGraph):
+        self.session = session
+        # 创建操作会话表的数据访问层对象
+        self.chat_thread_repository = ChatThreadRepository(session)
+        # 为当前对象设置 agent 属性
+        self.agent = agent
+
+    async def chat_stream(self, user_id: int, request: ChatRequest) -> str:
+        """
+        与大模型对接实现聊天功能
+        :param user_id: 聊天用户id
+        :param request: 聊天请求模型
+        :return: 聊天响应结果
+        """
+        # 1. 查询会话详情
+        chat_thread = await self.chat_thread_repository.find_owned(request.thread_id, user_id)
+        if chat_thread is None:
+            raise ChatThreadNotFoundError
+
+        # 2. 调用大模型根据用户的提示词生成回复
+        _input = {'messages': [HumanMessage(content=request.message)]}  # 用户输入参数
+        _config = RunnableConfig(configurable={'thread_id': str(request.thread_id)})  # 会话id配置
+        # 2.2.使用v3协议获取异步事件流
+        stream = await self.agent.astream_events(
+            _input,
+            config=_config,
+            version="v3",
+        )
+
+        # 2.3.只读取消息中的文本增量
+        async for message in stream.messages:
+            async for text in message.text:
+                yield ServerSentEvent(data=text, event="message")
+        # 2.4.返回结束标识
+        yield ServerSentEvent(data="[DONE]", event="done")

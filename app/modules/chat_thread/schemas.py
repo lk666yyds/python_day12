@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, Field,field_validator#field_validator：自定义校验逻辑的装饰器
 
@@ -21,3 +22,15 @@ class ChatThreadResponse(BaseModel):
 
     # 设置数据模型的配置信息
     model_config = {'from_attributes': True}
+
+
+class ChatMessageResponse(BaseModel):
+    """单条聊天消息的响应模型"""
+    role: Literal['user', 'assistant'] = Field(..., description='消息角色')
+    content: str = Field(..., description='消息内容')
+
+
+class ChatHistoryResponse(BaseModel):
+    """聊天历史的响应模型"""
+    thread_id: UUID = Field(..., description='会话id')
+    messages: list[ChatMessageResponse] = Field(default=[], description='会话消息列表')
