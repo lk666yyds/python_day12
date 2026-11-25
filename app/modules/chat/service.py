@@ -1,6 +1,9 @@
 """AI大模型聊天的业务层"""
+import logging
+
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
+from langgraph.types import Command
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 from collections.abc import AsyncIterator
@@ -8,7 +11,7 @@ from fastapi.sse import ServerSentEvent
 from app.modules.chat_thread.repository import ChatThreadRepository
 from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
 from .schemas import ChatRequest
-
+from app.agents.context import InsuranceAgentContext
 
 class ChatService:
     def __init__(self, session: AsyncSession, agent: CompiledStateGraph):
@@ -31,18 +34,33 @@ class ChatService:
             raise ChatThreadNotFoundError
 
         # 2. 调用大模型根据用户的提示词生成回复
-        _input = {'messages': [HumanMessage(content=request.message)]}  # 用户输入参数
+        if request.decision:
+            _input = Command(resume=request.decision)
+        else:
+            _input = {'messages': [HumanMessage(content=request.message)]}  # 用户输入参数
         _config = RunnableConfig(configurable={'thread_id': str(request.thread_id)})  # 会话id配置
-        # 2.2.使用v3协议获取异步事件流
+        _context = InsuranceAgentContext(user_id=user_id)  # 创建本次Agent调用的上下文对象,设置当前用户id
+        # 3.2.使用v3协议获取异步事件流
         stream = await self.agent.astream_events(
             _input,
             config=_config,
             version="v3",
+            context=_context
         )
 
-        # 2.3.只读取消息中的文本增量
+        # 3.3.只读取消息中的文本增量
         async for message in stream.messages:
             async for text in message.text:
                 yield ServerSentEvent(data=text, event="message")
-        # 2.4.返回结束标识
+
+        # 解析中断响应数据返回给客户端
+        # 获取系统的中断信息
+        interrupts = await stream.interrupts()
+        # 判断中断信息是否存在
+        if interrupts:
+            logging.info('智能体工具执行中断:%s', interrupts)
+            for interrupt in interrupts:
+                yield ServerSentEvent(event='interrupt',data=interrupt.value)
+
+        # 3.4.返回结束标识
         yield ServerSentEvent(data="[DONE]", event="done")

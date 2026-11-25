@@ -107,6 +107,17 @@ class ChatThreadService:
                 # 每一个消息对象转化为 ChatMessageResponse 对象,装入到响应消息列表中
                 chat_message_list.append(ChatMessageResponse(role=role, content=message.text))
 
-        # 5. 封装数据返回
-        return ChatHistoryResponse(thread_id=thread_id, messages=chat_message_list)
+
+        # 5.处理interrupt
+        interrupts = tuple()
+        if hasattr(snapshot, 'interrupts') and snapshot.interrupts:
+            interrupts = snapshot.interrupts
+        elif hasattr(snapshot, 'tasks') and snapshot.tasks:
+            for task in snapshot.tasks:
+                if hasattr(task, 'interrupts') and task.interrupts:
+                    interrupts = task.interrupts
+                    break
+
+        # 6. 封装数据返回
+        return ChatHistoryResponse(thread_id=thread_id, messages=chat_message_list,interrupt=interrupts[0].value if interrupts else None)
 

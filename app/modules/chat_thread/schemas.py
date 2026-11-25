@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Any
 from uuid import UUID
 from pydantic import BaseModel, Field,field_validator#field_validator：自定义校验逻辑的装饰器
 
@@ -34,3 +34,4 @@ class ChatHistoryResponse(BaseModel):
     """聊天历史的响应模型"""
     thread_id: UUID = Field(..., description='会话id')
     messages: list[ChatMessageResponse] = Field(default=[], description='会话消息列表')
+    interrupt: Any = Field(default=None,description='当前未处理的中断确认信息')

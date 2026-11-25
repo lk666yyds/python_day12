@@ -1,9 +1,19 @@
+from typing import Callable
+
 from langchain.agents import create_agent
+from langchain.agents.middleware import wrap_tool_call
 from langchain.chat_models import init_chat_model
+from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.errors import GraphBubbleUp
+from langgraph.prebuilt.tool_node import ToolCallRequest
+from langgraph.types import Command
+from pymilvus.orm import role
 
 from app.core.config import settings
 from app.core.logging import get_logger
+from .context import InsuranceAgentContext
+from .tools import query_candidate_products, save_insurance_plan
 logger = get_logger(__name__)
 
 
@@ -13,6 +23,19 @@ SYSTEM_PROMPT = """
 当信息不足时，应先向用户追问，不要编造保险产品或保障内容。
 """
 
+
+@wrap_tool_call
+async def handle_tool_errors(request: ToolCallRequest, handler: Callable) -> ToolMessage | Command:
+    """处理工具执行错误，返回自定义错误消息给模型"""
+    try:
+        return await handler(request)  # 调用工具
+    except GraphBubbleUp:
+        raise  # 如果遇到工具中断一次直接往外抛出异常(工具中断异常一定要向外抛出)
+    except Exception as e:
+        return ToolMessage(
+            content=f'工具执行失败:{str(e)}',
+            tool_call_id=request.tool_call['id']
+        )
 
 def init_insurance_agent(checkpointer: AsyncPostgresSaver):
     """初始化保险顾问Agent"""
@@ -25,12 +48,16 @@ def init_insurance_agent(checkpointer: AsyncPostgresSaver):
         extra_body={"thinking": {"type": "disabled"}},
     )
 
+    tools=[query_candidate_products,save_insurance_plan]
+
     # 2.创建Agent
     agent = create_agent(
         model=model,
-        tools=[],
+        tools=tools,
         system_prompt=SYSTEM_PROMPT,
         checkpointer=checkpointer,
+        context_schema=InsuranceAgentContext,
+        middleware=[handle_tool_errors],
     )
     logger.info("保险顾问Agent初始化成功~✅️")
     return agent
