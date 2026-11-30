@@ -11,7 +11,7 @@ from app.modules.chat_thread.router import router as chat_thread_router
 import sys
 from app.agents.insurance_advisor import init_insurance_agent
 from app.modules.chat.router import router as chat_router
-
+from app.rag import close_rag  # 加载app.rag模块的时候就会自动创建pipeline对象和retriever
 # 生命周期管理（预留）
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -31,7 +31,8 @@ async def lifespan(app: FastAPI):
         await close_database()
 
         await close_checkpointer()
-
+        # 关闭rag资源
+        close_rag()
 # 初始化日志系统
 configure_logging(settings.logging.level)
 logger = get_logger(__name__)

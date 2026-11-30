@@ -1,6 +1,7 @@
 """AI大模型聊天的业务层"""
 import logging
-
+from aiostream import stream as astream
+from langgraph.stream import CustomTransformer
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
@@ -45,22 +46,27 @@ class ChatService:
             _input,
             config=_config,
             version="v3",
-            context=_context
+            context=_context,
+            transformers=[CustomTransformer],
         )
 
         # 3.3.只读取消息中的文本增量
-        async for message in stream.messages:
-            async for text in message.text:
-                yield ServerSentEvent(data=text, event="message")
+        async def stream_messages():
+            async for message in stream.messages:
+                async for text in message.text:
+                    yield ServerSentEvent(data=text, event="message")
 
-        # 解析中断响应数据返回给客户端
-        # 获取系统的中断信息
-        interrupts = await stream.interrupts()
-        # 判断中断信息是否存在
-        if interrupts:
-            logging.info('智能体工具执行中断:%s', interrupts)
-            for interrupt in interrupts:
-                yield ServerSentEvent(event='interrupt',data=interrupt.value)
+        # 3.4.判断是否有custom事件
+        async def stream_custom():
+            async for event in stream.extensions['custom']:
+                if event.get('type') == 'additional_info':
+                    yield ServerSentEvent(data=event.get('data'), event="additional_info")
 
-        # 3.4.返回结束标识
+        # 3.5.合并Message处理和custom事件处理
+        merged = astream.merge(stream_messages(), stream_custom())
+        async with merged.stream() as streamer:
+            async for event in streamer:
+                yield event
+
+        # 3.6.返回结束标识
         yield ServerSentEvent(data="[DONE]", event="done")
