@@ -47,7 +47,7 @@ class ChatService:
             config=_config,
             version="v3",
             context=_context,
-            transformers=[CustomTransformer],
+            transformers=[CustomTransformer],#提取 get_stream_writer() 发送的自定义数据
         )
 
         # 3.3.只读取消息中的文本增量

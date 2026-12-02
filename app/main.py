@@ -9,7 +9,8 @@ from fastapi.responses import JSONResponse
 from app.modules.product.router import router as product_router
 from app.modules.chat_thread.router import router as chat_thread_router
 import sys
-from app.agents.insurance_advisor import init_insurance_agent
+# from app.agents.insurance_advisor import init_insurance_agent
+from app.agents.orchestrator import init_insurance_orchestrator
 from app.modules.chat.router import router as chat_router
 from app.rag import close_rag  # 加载app.rag模块的时候就会自动创建pipeline对象和retriever
 # 生命周期管理（预留）
@@ -24,7 +25,9 @@ async def lifespan(app: FastAPI):
         # 2.初始化checkpointer
         checkpointer = await init_checkpointer()
         # 3.初始化保险顾问Agent
-        app.state.agent = init_insurance_agent(checkpointer)
+        # app.state.agent = init_insurance_agent(checkpointer)
+        #使用保险智能顾问的主graph处理用户请求
+        app.state.agent = init_insurance_orchestrator(checkpointer=checkpointer)
         yield
     finally:
         logger.info("应用关闭中... ")
